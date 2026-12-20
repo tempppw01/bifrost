@@ -859,6 +859,9 @@ type Config struct {
 	ModelCatalog *modelcatalog.ModelCatalog
 	MCPCatalog   *mcpcatalog.MCPCatalog
 
+	// DatasheetOverridesSyncedFromFile is set when the config.json load changed a stored datasheet override.
+	DatasheetOverridesSyncedFromFile bool
+
 	// Optional event broadcaster for real-time updates (e.g., WebSocket).
 	// Set by HTTP server at startup; may be nil in non-HTTP usage.
 	EventBroadcaster schemas.EventBroadcaster

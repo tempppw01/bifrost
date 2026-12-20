@@ -124,6 +124,17 @@ func loadDatasheetOverridesFromFile(ctx context.Context, config *Config, configD
 		logger.Warn("failed to read datasheet overrides, config.json entries not applied: %v", err)
 		return
 	}
+	config.DatasheetOverridesSyncedFromFile = reconcileStoredDatasheetOverrides(ctx, config, rows, stored, inFile, prune)
+	// Another replica may have saved an entry skipped above after this catalog loaded.
+	if err := config.ModelCatalog.ReloadDatasheetOverrides(ctx); err != nil {
+		logger.Warn("failed to reload datasheet overrides after applying config.json: %v", err)
+	}
+}
+
+// reconcileStoredDatasheetOverrides writes changed file entries, prunes when
+// asked, and reports whether it changed the store.
+func reconcileStoredDatasheetOverrides(ctx context.Context, config *Config, rows, stored []tables.TableDatasheetOverride, inFile map[string]bool, prune bool) bool {
+	changed := false
 	storedByTarget := make(map[string]tables.TableDatasheetOverride, len(stored))
 	for _, row := range stored {
 		storedByTarget[datasheetOverrideTargetKey(row)] = row
@@ -135,10 +146,12 @@ func loadDatasheetOverridesFromFile(ctx context.Context, config *Config, configD
 		}
 		if err := config.ModelCatalog.SaveDatasheetOverride(ctx, &rows[i]); err != nil {
 			logger.Warn("failed to apply datasheet override %s from config.json: %v", key, err)
+			continue
 		}
+		changed = true
 	}
 	if !prune {
-		return
+		return changed
 	}
 	for key, row := range storedByTarget {
 		if inFile[key] {
@@ -146,6 +159,9 @@ func loadDatasheetOverridesFromFile(ctx context.Context, config *Config, configD
 		}
 		if err := config.ModelCatalog.DeleteDatasheetOverride(ctx, row.ID); err != nil {
 			logger.Warn("failed to remove datasheet override %s absent from config.json: %v", key, err)
+			continue
 		}
+		changed = true
 	}
+	return changed
 }
